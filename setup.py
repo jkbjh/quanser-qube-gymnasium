@@ -3,6 +3,16 @@ from setuptools import setup, Extension, find_packages
 from setuptools.command.build_ext import build_ext as _build_ext
 
 
+# Hacky way to check if the HIL SDK is installed (allows to run on Mac OS)
+if os.path.isdir("/usr/include/quanser"):
+    quanser_include_dir = "/usr/include/quanser"
+    quanser_lib_dir = "/usr/lib/x86_64-linux-gnu"
+else:
+    quanser_include_dir = "/opt/quanser/hil_sdk/lib"
+    quanser_lib_dir = "/opt/quanser/hil_sdk/lib"
+is_hil_sdk_installed = os.path.isdir(quanser_include_dir)
+
+
 class build_ext(_build_ext):
     def finalize_options(self):
         _build_ext.finalize_options(self)
@@ -14,7 +24,7 @@ extensions = [
     Extension(
         "gym_brt.quanser.quanser_wrapper.quanser_wrapper",
         ["gym_brt/quanser/quanser_wrapper/quanser_wrapper.pyx"],
-        include_dirs=["/opt/quanser/hil_sdk/include"],
+        include_dirs=[quanser_include_dir],
         libraries=[
             "hil",
             "quanser_runtime",
@@ -25,7 +35,7 @@ extensions = [
             "m",
             "c",
         ],
-        library_dirs=["/opt/quanser/hil_sdk/lib"],
+        library_dirs=[quanser_lib_dir],
     )
 ]
 
@@ -36,9 +46,6 @@ try:
 except ImportError:
     pass
 
-
-# Hacky way to check if the HIL SDK is installed (allows to run on Mac OS)
-is_hil_sdk_installed = os.path.isdir("/opt/quanser/hil_sdk/lib")
 
 setup(
     name="gym_brt",
