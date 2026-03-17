@@ -1,0 +1,10 @@
+[project]
+name = "gym_brt"
+version = "0.1"
+
+[build-system]
+requires = ["setuptools", "numpy", "cython"]
+build-backend = "setuptools.build_meta"
+
+# [tool.setuptools.editable]
+# editable = true
