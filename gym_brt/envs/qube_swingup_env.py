@@ -3,7 +3,7 @@ from __future__ import print_function
 from __future__ import division
 
 import numpy as np
-from gym import spaces
+from gymnasium import spaces
 from gym_brt.envs.qube_base_env import QubeBaseEnv
 
 """
@@ -58,10 +58,10 @@ class QubeSwingupEnv(QubeBaseEnv):
         done |= abs(self._theta) > (90 * np.pi / 180)
         return done
 
-    def reset(self):
-        super(QubeSwingupEnv, self).reset()
+    def reset(self, seed=None):
+        super(QubeSwingupEnv, self).reset(seed=seed)
         state = self._reset_down()
-        return state
+        return state, self._get_info()
 
 
 class QubeSwingupSparseEnv(QubeSwingupEnv):

@@ -3,7 +3,7 @@ from __future__ import print_function
 from __future__ import division
 
 import numpy as np
-from gym import spaces
+from gymnasium import spaces
 from gym_brt.envs.qube_base_env import QubeBaseEnv
 
 
@@ -60,11 +60,11 @@ class QubeBalanceEnv(QubeBaseEnv):
         done |= abs(self._alpha) > (20 * np.pi / 180)
         return done
 
-    def reset(self):
-        super(QubeBalanceEnv, self).reset()
+    def reset(self, seed=None):
+        super(QubeBalanceEnv, self).reset(seed=seed)
         # Start the pendulum stationary at the top (stable point)
         state = self._reset_up()
-        return state
+        return state, self._get_info()
 
 
 class QubeBalanceSparseEnv(QubeBalanceEnv):

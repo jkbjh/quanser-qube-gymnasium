@@ -2,13 +2,13 @@ from __future__ import absolute_import
 from __future__ import print_function
 from __future__ import division
 
-import gym
+import gymnasium as gym
 import time
 import math
 import numpy as np
 
-from gym import spaces
-from gym.utils import seeding
+from gymnasium import spaces
+from gymnasium.utils import seeding
 
 from gym_brt.control import flip_and_hold_policy, dampen_policy
 
@@ -173,7 +173,7 @@ class QubeSimulator(object):
     def step(self, action, led=None):
         action = np.clip(action, -self._max_voltage, self._max_voltage)
         self.state = self._forward_model(
-            *self.state, action, self._dt, self._integration_steps
+            *self.state, action.item(), self._dt, self._integration_steps
         )
         return self.state
 

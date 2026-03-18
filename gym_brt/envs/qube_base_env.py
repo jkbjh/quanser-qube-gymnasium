@@ -2,13 +2,13 @@ from __future__ import absolute_import
 from __future__ import print_function
 from __future__ import division
 
-import gym
+import gymnasium as gym
 import time
 import math
 import numpy as np
 
-from gym import spaces
-from gym.utils import seeding
+from gymnasium import spaces
+from gymnasium.utils import seeding
 
 # For other platforms where it's impossible to install the HIL SDK
 try:
@@ -67,7 +67,7 @@ class QubeBaseEnv(gym.Env):
             )
         self.qube.__enter__()
 
-        self.seed()
+        self._seed()
         self._viewer = None
 
     def __enter__(self):
@@ -76,7 +76,7 @@ class QubeBaseEnv(gym.Env):
     def __exit__(self, type, value, traceback):
         self.close(type=type, value=value, traceback=traceback)
 
-    def seed(self, seed=None):
+    def _seed(self, seed=None):
         self.np_random, seed = seeding.np_random(seed)
         return [seed]
 
@@ -90,7 +90,8 @@ class QubeBaseEnv(gym.Env):
         self._dalpha = state[1] - self._alpha
         self._theta, self._alpha, self._theta_dot, self._alpha_dot = state
 
-    def reset(self):
+    def reset(self, seed=None):
+        self._seed(seed=seed)
         self._episode_steps = 0
         # Occasionaly reset the enocoders to remove sensor drift
         if self._steps_since_encoder_reset >= self._encoder_reset_steps:
@@ -98,7 +99,7 @@ class QubeBaseEnv(gym.Env):
             self._steps_since_encoder_reset = 0
         action = np.zeros(shape=self.action_space.shape, dtype=self.action_space.dtype)
         self._step(action)
-        return self._get_state()
+        return self._get_state(), self._get_info()
 
     def _reset_up(self):
         self.qube.reset_up()
@@ -117,6 +118,15 @@ class QubeBaseEnv(gym.Env):
             [self._theta, self._alpha, self._theta_dot, self._alpha_dot],
             dtype=np.float64,
         )
+
+    def _get_info(self):
+        info = {
+            "theta": self._theta,
+            "alpha": self._alpha,
+            "theta_dot": self._theta_dot,
+            "alpha_dot": self._alpha_dot,
+        }
+        return info
 
     def _next_target_angle(self):
         return 0
@@ -143,19 +153,13 @@ class QubeBaseEnv(gym.Env):
         self._step(action)
         state = self._get_state()
         reward = self._reward()
-        done = self._isdone()
-        info = {
-            "theta": self._theta,
-            "alpha": self._alpha,
-            "theta_dot": self._theta_dot,
-            "alpha_dot": self._alpha_dot,
-        }
-
+        terminated = self._isdone()
+        truncated = False
+        info = self._get_info()
         self._episode_steps += 1
         self._steps_since_encoder_reset += 1
         self._target_angle = self._next_target_angle()
-
-        return state, reward, done, info
+        return state, reward, terminated, truncated, info
 
     def render(self, mode="human"):
         if self._viewer is None:

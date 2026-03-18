@@ -1,10 +1,22 @@
 [project]
 name = "gym_brt"
 version = "0.1"
+description = "Blue River's OpenAI Gym wrapper around Quanser hardware."
+license = { text = "MIT" }
+authors = [{ name = "Blue River Technology" }]
+dependencies = [
+    "numpy",
+    "gymnasium",
+    "scipy",
+    "vpython",
+]
+
+[project.urls]
+Homepage = "https://github.com/BlueRiverTech/quanser-openai-driver/"
+
+[tool.setuptools.packages.find]
+where = ["."]
 
 [build-system]
 requires = ["setuptools", "numpy", "cython"]
 build-backend = "setuptools.build_meta"
-
-# [tool.setuptools.editable]
-# editable = true

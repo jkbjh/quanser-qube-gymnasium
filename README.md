@@ -52,7 +52,7 @@ Without safely closing the Env, bad things may happen. Usually you will not be a
 
 This can be done with a context manager using a `with` statement
 ```python
-import gym
+import gymnasium as gym
 from gym_brt import QubeSwingupEnv
 
 num_episodes = 10
@@ -60,10 +60,11 @@ num_steps = 250
 
 with QubeSwingupEnv() as env:
     for episode in range(num_episodes):
-        state = env.reset()
+        state, info = env.reset()
         for step in range(num_steps):
             action = env.action_space.sample()
-            state, reward, done, _ = env.step(action)
+            state, reward, terminated, truncated, _ = env.step(action)
+			done = terminated or truncated
 ```
 
 Or can be closed manually by using `env.close()`. You can see an [example here](docs/alternatives.md#usage).

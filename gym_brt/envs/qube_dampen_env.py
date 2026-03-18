@@ -4,7 +4,7 @@ from __future__ import division
 
 import time
 import numpy as np
-from gym import spaces
+from gymnasium import spaces
 from gym_brt.envs.qube_base_env import QubeBaseEnv
 
 
@@ -24,11 +24,11 @@ class QubeDampenEnv(QubeBaseEnv):
         done |= abs(self._theta) > (90 * np.pi / 180)
         return done
 
-    def reset(self):
-        super(QubeDampenEnv, self).reset()
+    def reset(self, seed=None):
+        super(QubeDampenEnv, self).reset(seed=seed)
         state = self._reset_up()
         time.sleep(np.random.randint(1, 3000) / 1000)  # Sleep between 1-3000ms
-        return state
+        return state, self._get_info()
 
 
 class QubeDampenSparseEnv(QubeDampenEnv):

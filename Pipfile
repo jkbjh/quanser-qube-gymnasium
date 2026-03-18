@@ -8,7 +8,7 @@ Cython = 0.29.32
 autograd = "*"
 
 [packages]
-gym = 0.21.0
+gymnasium
 numpy = 1.21.6
 scipy = 1.7.3
 vpython = 7.6.4

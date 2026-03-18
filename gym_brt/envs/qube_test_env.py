@@ -3,7 +3,7 @@ from __future__ import print_function
 from __future__ import division
 
 import numpy as np
-from gym import spaces
+from gymnasium import spaces
 from gym_brt.envs.qube_base_env import QubeBaseEnv
 from gym_brt.envs.qube_swingup_env import QubeSwingupFollowEnv
 from gym_brt.envs.qube_balance_env import QubeBalanceFollowEnv
