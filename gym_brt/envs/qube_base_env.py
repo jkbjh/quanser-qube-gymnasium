@@ -3,8 +3,6 @@ from __future__ import print_function
 from __future__ import division
 
 import gymnasium as gym
-import time
-import math
 import numpy as np
 
 from gymnasium import spaces
@@ -17,7 +15,7 @@ except ImportError:
     print("Warning: Can not import QubeHardware in qube_base_env.py")
 
 from gym_brt.quanser import QubeSimulator
-from gym_brt.envs.rendering import QubeRenderer
+from gym_brt.envs.rendering import make_default_renderer
 
 
 MAX_MOTOR_VOLTAGE = 3
@@ -163,7 +161,9 @@ class QubeBaseEnv(gym.Env):
 
     def render(self, mode="human"):
         if self._viewer is None:
-            self._viewer = QubeRenderer(self._theta, self._alpha, self._frequency)
+            self._viewer = make_default_renderer(
+                self._theta, self._alpha, self._frequency
+            )
         self._viewer.render(self._theta, self._alpha)
 
     def close(self, type=None, value=None, traceback=None):

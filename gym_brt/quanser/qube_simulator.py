@@ -3,26 +3,27 @@ from __future__ import print_function
 from __future__ import division
 
 from scipy.integrate import odeint
-import numpy as np
-import math
 
+import numpy as np
 
 # Motor
 Rm = 8.4  # Resistance
-kt = 0.042  # Current-torque (N-m/A)
-km = 0.042  # Back-emf constant (V-s/rad)
+kt = 0.05  # 0.046 #0.042  # Current-torque (N-m/A)
+km = 0.042  # 0.042 # 0.042  # Back-emf constant (V-s/rad)
 
 # Rotary Arm
-mr = 0.095  # Mass (kg)
-Lr = 0.085  # Total length (m)
-Jr = mr * Lr ** 2 / 12  # Moment of inertia about pivot (kg-m^2)
-Dr = 0.00027  # Equivalent viscous damping coefficient (N-m-s/rad)
+mr = 0.095  # 0.10  # 0.095  # Mass (kg)
+Lr = 0.0855  # Total length (m)
+Jr = mr * Lr**2 / 12  # Moment of inertia about pivot (kg-m^2)
+Dr = 0.000275  # Equivalent viscous damping coefficient (N-m-s/rad)
+# Dr = 0.0015  # Equivalent viscous damping coefficient (N-m-s/rad)
 
 # Pendulum Link
-mp = 0.024  # Mass (kg)
-Lp = 0.129  # Total length (m)
-Jp = mp * Lp ** 2 / 12  # Moment of inertia about pivot (kg-m^2)
-Dp = 0.00005  # Equivalent viscous damping coefficient (N-m-s/rad)
+mp = 0.024  # 0.04  # 0.024  # Mass (kg)
+Lp = 0.1288  # Total length (m)
+Jp = mp * Lp**2 / 12  # Moment of inertia about pivot (kg-m^2)
+# Dp = 0.0000505  # Equivalent viscous damping coefficient (N-m-s/rad)
+Dp = 0.0005  # Equivalent viscous damping coefficient (N-m-s/rad)
 
 g = 9.81  # Gravity constant
 
@@ -30,7 +31,7 @@ g = 9.81  # Gravity constant
 def diff_forward_model_ode(state, t, action, dt):
     theta, alpha, theta_dot, alpha_dot = state
     Vm = action
-    tau = -(km * (Vm - km * theta_dot)) / Rm  # torque
+    tau = -(kt * (Vm - km * theta_dot)) / Rm  # torque
 
     # fmt: off
     # From Rotary Pendulum Workbook
@@ -61,7 +62,7 @@ def forward_model_ode(theta, alpha, theta_dot, alpha_dot, Vm, dt, integration_st
 def forward_model_euler(theta, alpha, theta_dot, alpha_dot, Vm, dt, integration_steps):
     dt /= integration_steps
     for step in range(integration_steps):
-        tau = -(km * (Vm - km * theta_dot)) / Rm  # torque
+        tau = -(kt * (Vm - km * theta_dot)) / Rm  # torque
 
         # fmt: off
         # From Rotary Pendulum Workbook

@@ -1,15 +1,96 @@
-try:
-    # If you use a device such as a headless raspberry pi this may not work
-    from gymnasium.envs.classic_control import rendering
-except:
-    print("Warning: Can not import classic_control rendering in qube_render.py")
-
-import vpython as vp
 import numpy as np
+from OpenGL import GL
+from .gl_utils import _setup_gl, _make_egl_context, _make_pygame_context, _draw_scene
 
 
-class QubeRendererVypthon:
+class QubeRendererEGL:
+    WIDTH, HEIGHT = 1000, 600
+
     def __init__(self, theta, alpha, frequency):
+        self.frequency = frequency
+        self.theta, self.alpha = theta, alpha
+        self.arm_l = 0.085
+        self.pen_l = 0.129
+        self.pen_d = 0.00475
+        self._egl = None  # lazily initialised per mode
+        self._pygame = False
+
+    def _ensure_context(self, mode):
+        if mode == "rgb_array" and self._egl is None:
+            self._egl = _make_egl_context(self.WIDTH, self.HEIGHT)
+            # offscreen FBO
+            self._fbo = GL.glGenFramebuffers(1)
+            rbo_col, rbo_dep = GL.glGenRenderbuffers(2)
+            GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, self._fbo)
+            GL.glBindRenderbuffer(GL.GL_RENDERBUFFER, rbo_col)
+            GL.glRenderbufferStorage(
+                GL.GL_RENDERBUFFER, GL.GL_RGB8, self.WIDTH, self.HEIGHT
+            )
+            GL.glFramebufferRenderbuffer(
+                GL.GL_FRAMEBUFFER, GL.GL_COLOR_ATTACHMENT0, GL.GL_RENDERBUFFER, rbo_col
+            )
+            GL.glBindRenderbuffer(GL.GL_RENDERBUFFER, rbo_dep)
+            GL.glRenderbufferStorage(
+                GL.GL_RENDERBUFFER, GL.GL_DEPTH_COMPONENT24, self.WIDTH, self.HEIGHT
+            )
+            GL.glFramebufferRenderbuffer(
+                GL.GL_FRAMEBUFFER, GL.GL_DEPTH_ATTACHMENT, GL.GL_RENDERBUFFER, rbo_dep
+            )
+            _setup_gl(self.WIDTH, self.HEIGHT)
+
+        elif mode == "human" and not self._pygame:
+            _make_pygame_context(self.WIDTH, self.HEIGHT)
+            self._pygame = True
+            _setup_gl(self.WIDTH, self.HEIGHT)
+
+    def render(self, theta, alpha, mode="human"):
+        self.theta, self.alpha = theta, alpha
+        self._ensure_context(mode)
+
+        if mode == "rgb_array":
+            GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, self._fbo)
+            GL.glViewport(0, 0, self.WIDTH, self.HEIGHT)
+            _draw_scene(theta, alpha, self.arm_l, self.pen_l, self.pen_d)
+            buf = GL.glReadPixels(
+                0, 0, self.WIDTH, self.HEIGHT, GL.GL_RGB, GL.GL_UNSIGNED_BYTE
+            )
+            GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, 0)
+            return np.flipud(
+                np.frombuffer(buf, dtype=np.uint8).reshape(self.HEIGHT, self.WIDTH, 3)
+            )
+
+        elif mode == "human":
+            import pygame
+
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT:
+                    self.close()
+                    return
+            GL.glViewport(0, 0, self.WIDTH, self.HEIGHT)
+            _draw_scene(theta, alpha, self.arm_l, self.pen_l, self.pen_d)
+            pygame.display.flip()
+            pygame.time.Clock().tick(self.frequency * 1.5)
+
+    def close(self):
+        if self._pygame:
+            import pygame
+
+            pygame.quit()
+            self._pygame = False
+        if self._egl:
+            from OpenGL import EGL
+
+            display, surface, ctx = self._egl
+            EGL.eglDestroyContext(display, ctx)
+            EGL.eglDestroySurface(display, surface)
+            EGL.eglTerminate(display)
+            self._egl = None
+
+
+class QubeRendererVPython:
+    def __init__(self, theta, alpha, frequency):
+        import vpython as vp
+
         self.frequency = frequency
         vp.scene.width, vp.scene.height = 1000, 600
         vp.scene.range = 0.25
@@ -29,12 +110,12 @@ class QubeRendererVypthon:
         base_origin = rotor_origin - vp.vec(0, base_h / 2, 0)
 
         # Create the part objects
-        base = vp.box(
+        self._base = vp.box(
             pos=base_origin,
             size=vp.vec(base_w, base_h, base_d),
             color=vp.vec(0.45, 0.45, 0.45),
         )
-        rotor = vp.cylinder(
+        self._rotor = vp.cylinder(
             pos=rotor_origin,
             axis=vp.vec(0, 1, 0),
             size=vp.vec(rotor_h, rotor_d, rotor_d),
@@ -70,18 +151,24 @@ class QubeRendererVypthon:
         self.theta, self.alpha = theta, alpha
 
     def pendulum_origin(self, theta):
+        import vpython as vp
+
         x = self.arm_l * np.sin(theta)
         y = 0
         z = self.arm_l * np.cos(theta)
         return vp.vec(x, y, z)
 
     def pendulum_axis(self, theta):
+        import vpython as vp
+
         x = np.sin(theta)
         y = 0
         z = np.cos(theta)
         return vp.vec(x, y, z)
 
     def render(self, theta, alpha):
+        import vpython as vp
+
         dtheta = theta - self.theta
         self.theta = theta
 
@@ -106,33 +193,74 @@ class QubeRendererVypthon:
 
 class QubeRenderer2D:
     def __init__(self, theta, alpha, frequency):
-        width, height = (640, 240)
-        self._viewer = rendering.Viewer(width, height)
-        l, r, t, b = (2, -2, 0, 100)
-        theta_poly = rendering.make_polygon([(l, b), (l, t), (r, t), (r, b)])
-        l, r, t, b = (2, -2, 0, 100)
-        alpha_poly = rendering.make_polygon([(l, b), (l, t), (r, t), (r, b)])
-        theta_circle = rendering.make_circle(radius=100, res=64, filled=False)
-        theta_circle.set_color(0.5, 0.5, 0.5)  # Theta is grey
-        alpha_circle = rendering.make_circle(radius=100, res=64, filled=False)
-        alpha_circle.set_color(0.8, 0.0, 0.0)  # Alpha is red
-        theta_origin = (width / 2 - 150, height / 2)
-        alpha_origin = (width / 2 + 150, height / 2)
-        self._theta_tx = rendering.Transform(translation=theta_origin)
-        self._alpha_tx = rendering.Transform(translation=alpha_origin)
-        theta_poly.add_attr(self._theta_tx)
-        alpha_poly.add_attr(self._alpha_tx)
-        theta_circle.add_attr(self._theta_tx)
-        alpha_circle.add_attr(self._alpha_tx)
-        self._viewer.add_geom(theta_poly)
-        self._viewer.add_geom(alpha_poly)
-        self._viewer.add_geom(theta_circle)
-        self._viewer.add_geom(alpha_circle)
+        self._width, self._height = 640, 240
+        self._theta_origin = (self._width // 2 - 150, self._height // 2)
+        self._alpha_origin = (self._width // 2 + 150, self._height // 2)
+        self._arm_length = 100
+        self._frequency = frequency
 
-    def render(self, theta, alpha):
-        self._theta_tx.set_rotation(self._theta + np.pi)
-        self._alpha_tx.set_rotation(self._alpha)
-        return self._viewer.render(return_rgb_array=mode == "rgb_array")
+        self._window = None
+        self._clock = None
+
+    def _draw_arm(self, surface, origin, angle, color):
+        import pygame
+
+        half_w = 2
+        corners = np.array(
+            [
+                [-half_w, 0],
+                [half_w, 0],
+                [half_w, self._arm_length],
+                [-half_w, self._arm_length],
+            ],
+            dtype=float,
+        )
+        cos_a, sin_a = np.cos(angle), np.sin(angle)
+        rot = np.array([[cos_a, -sin_a], [sin_a, cos_a]])
+        rotated = (rot @ corners.T).T
+        rotated[:, 1] *= -1  # flip y for pygame
+        rotated += np.array(origin)
+        pygame.draw.polygon(surface, color, rotated.tolist())
+
+    def render(self, theta, alpha, mode="human"):
+        import pygame
+
+        if self._window is None and mode == "human":
+            pygame.init()
+            pygame.display.init()
+            self._window = pygame.display.set_mode((self._width, self._height))
+            pygame.display.set_caption("Qube 2D")
+        if self._clock is None and mode == "human":
+            self._clock = pygame.time.Clock()
+
+        # Always draw to an offscreen canvas
+        canvas = pygame.Surface((self._width, self._height))
+        canvas.fill((255, 255, 255))
+
+        pygame.draw.circle(
+            canvas, (128, 128, 128), self._theta_origin, self._arm_length, width=1
+        )
+        pygame.draw.circle(
+            canvas, (204, 0, 0), self._alpha_origin, self._arm_length, width=1
+        )
+        self._draw_arm(canvas, self._theta_origin, theta + np.pi, (128, 128, 128))
+        self._draw_arm(canvas, self._alpha_origin, alpha, (204, 0, 0))
+
+        if mode == "human":
+            self._window.blit(canvas, canvas.get_rect())
+            pygame.event.pump()
+            pygame.display.update()
+            # self._clock.tick(self._frequency)
+        else:  # rgb_array
+            return np.transpose(
+                np.array(pygame.surfarray.pixels3d(canvas)), axes=(1, 0, 2)
+            )
 
     def close(self):
-        self._viewer.close()
+        if self._window is not None:
+            import pygame
+
+            pygame.display.quit()
+            pygame.quit()
+            self._window = None
+            self._clock = None

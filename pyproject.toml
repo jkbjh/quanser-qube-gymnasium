@@ -8,7 +8,13 @@ dependencies = [
     "numpy",
     "gymnasium",
     "scipy",
-    "vpython",
+    "pyopengl",
+    "pygame",
+]
+
+[project.optional-dependencies]
+vpython = [
+    "vpython"
 ]
 
 [project.urls]
@@ -20,3 +26,9 @@ where = ["."]
 [build-system]
 requires = ["setuptools", "numpy", "cython"]
 build-backend = "setuptools.build_meta"
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+ignore = ["E702"]
