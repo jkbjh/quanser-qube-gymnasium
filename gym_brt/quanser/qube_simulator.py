@@ -59,29 +59,27 @@ def forward_model_ode(theta, alpha, theta_dot, alpha_dot, Vm, dt, integration_st
     return theta, alpha, theta_dot, alpha_dot
 
 
-def forward_model_euler(theta, alpha, theta_dot, alpha_dot, Vm, dt, integration_steps):
+def forward_model_euler(
+    theta, alpha, theta_dot, alpha_dot, Vm, dt, integration_steps, semi_implicit=True
+):
     dt /= integration_steps
-    for step in range(integration_steps):
-        tau = -(kt * (Vm - km * theta_dot)) / Rm  # torque
+    state = np.array([theta, alpha, theta_dot, alpha_dot])
 
-        # fmt: off
-        # From Rotary Pendulum Workbook
-        theta_dot_dot = float((-Lp*Lr*mp*(-8.0*Dp*alpha_dot + Lp**2*mp*theta_dot**2*np.sin(2.0*alpha) + 4.0*Lp*g*mp*np.sin(alpha))*np.cos(alpha) + (4.0*Jp + Lp**2*mp)*(4.0*Dr*theta_dot + Lp**2*alpha_dot*mp*theta_dot*np.sin(2.0*alpha) + 2.0*Lp*Lr*alpha_dot**2*mp*np.sin(alpha) - 4.0*tau))/(4.0*Lp**2*Lr**2*mp**2*np.cos(alpha)**2 - (4.0*Jp + Lp**2*mp)*(4.0*Jr + Lp**2*mp*np.sin(alpha)**2 + 4.0*Lr**2*mp)))
-        alpha_dot_dot = float((2.0*Lp*Lr*mp*(4.0*Dr*theta_dot + Lp**2*alpha_dot*mp*theta_dot*np.sin(2.0*alpha) + 2.0*Lp*Lr*alpha_dot**2*mp*np.sin(alpha) - 4.0*tau)*np.cos(alpha) - 0.5*(4.0*Jr + Lp**2*mp*np.sin(alpha)**2 + 4.0*Lr**2*mp)*(-8.0*Dp*alpha_dot + Lp**2*mp*theta_dot**2*np.sin(2.0*alpha) + 4.0*Lp*g*mp*np.sin(alpha)))/(4.0*Lp**2*Lr**2*mp**2*np.cos(alpha)**2 - (4.0*Jp + Lp**2*mp)*(4.0*Jr + Lp**2*mp*np.sin(alpha)**2 + 4.0*Lr**2*mp)))
-        # fmt: on
+    for _ in range(integration_steps):
+        _, _, theta_dot_dot, alpha_dot_dot = diff_forward_model_ode(state, None, Vm, dt)
 
-        if True:  # semi-implicit euler (more accurate)
-            theta_dot += theta_dot_dot * dt
-            alpha_dot += alpha_dot_dot * dt
-            theta += theta_dot * dt
-            alpha += alpha_dot * dt
-        else:  # classic euler
-            theta += theta_dot * dt
-            alpha += alpha_dot * dt
-            theta_dot += theta_dot_dot * dt
-            alpha_dot += alpha_dot_dot * dt
+        if semi_implicit:
+            state[2] += theta_dot_dot * dt
+            state[3] += alpha_dot_dot * dt
+            state[0] += state[2] * dt
+            state[1] += state[3] * dt
+        else:
+            state[0] += state[2] * dt
+            state[1] += state[3] * dt
+            state[2] += theta_dot_dot * dt
+            state[3] += alpha_dot_dot * dt
 
-        theta = ((theta + np.pi) % (2 * np.pi)) - np.pi
-        alpha = ((alpha + np.pi) % (2 * np.pi)) - np.pi
+        state[0] = ((state[0] + np.pi) % (2 * np.pi)) - np.pi
+        state[1] = ((state[1] + np.pi) % (2 * np.pi)) - np.pi
 
-    return theta, alpha, theta_dot, alpha_dot
+    return tuple(state)
