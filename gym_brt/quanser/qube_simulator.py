@@ -3,7 +3,6 @@ from __future__ import print_function
 from __future__ import division
 
 from scipy.integrate import odeint
-
 import numpy as np
 
 # Motor
@@ -63,23 +62,22 @@ def forward_model_euler(
     theta, alpha, theta_dot, alpha_dot, Vm, dt, integration_steps, semi_implicit=True
 ):
     dt /= integration_steps
-    state = np.array([theta, alpha, theta_dot, alpha_dot])
-
     for _ in range(integration_steps):
-        _, _, theta_dot_dot, alpha_dot_dot = diff_forward_model_ode(state, None, Vm, dt)
-
+        _, _, theta_dot_dot, alpha_dot_dot = diff_forward_model_ode(
+            (theta, alpha, theta_dot, alpha_dot), None, Vm, dt
+        )
         if semi_implicit:
-            state[2] += theta_dot_dot * dt
-            state[3] += alpha_dot_dot * dt
-            state[0] += state[2] * dt
-            state[1] += state[3] * dt
-        else:
-            state[0] += state[2] * dt
-            state[1] += state[3] * dt
-            state[2] += theta_dot_dot * dt
-            state[3] += alpha_dot_dot * dt
+            theta_dot += theta_dot_dot * dt
+            alpha_dot += alpha_dot_dot * dt
+            theta += theta_dot * dt
+            alpha += alpha_dot * dt
+        else:  # classic euler
+            theta += theta_dot * dt
+            alpha += alpha_dot * dt
+            theta_dot += theta_dot_dot * dt
+            alpha_dot += alpha_dot_dot * dt
 
-        state[0] = ((state[0] + np.pi) % (2 * np.pi)) - np.pi
-        state[1] = ((state[1] + np.pi) % (2 * np.pi)) - np.pi
+        theta = ((theta + np.pi) % (2 * np.pi)) - np.pi
+        alpha = ((alpha + np.pi) % (2 * np.pi)) - np.pi
 
-    return tuple(state)
+    return theta, alpha, theta_dot, alpha_dot
