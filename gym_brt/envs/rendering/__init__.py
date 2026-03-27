@@ -38,5 +38,5 @@ _default_renderer = (
 )
 
 
-def make_default_renderer(theta, alpha, frequency):
-    return _default_renderer(theta, alpha, frequency)
+def make_default_renderer(theta, alpha, frequency, width=640, height=480):
+    return _default_renderer(theta, alpha, frequency, width, height)

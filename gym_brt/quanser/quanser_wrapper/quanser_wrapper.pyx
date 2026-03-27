@@ -138,7 +138,7 @@ cdef class QuanserWrapper:
 
         return self
 
-    def __exit__(self, type, value, traceback):
+    def __exit__(self, exc_type, exc_value, exc_traceback):
         """Make sure hardware turns off safely"""
         self._stop_task()
 
@@ -285,6 +285,7 @@ cdef class QuanserWrapper:
             print_possible_error(samples_read)
 
         samples_overflowed = hil.hil_task_get_buffer_overflows(self.task)
+        missed_samples = samples_overflowed - self.samples_overflowed
         if samples_overflowed > self.samples_overflowed:
             print(
                 "Missed {} samples".format(samples_overflowed - self.samples_overflowed)
@@ -306,6 +307,7 @@ cdef class QuanserWrapper:
             np.asarray(self.currents_r),
             np.asarray(self.encoder_r_buffer),
             np.asarray(self.other_r_buffer),
+            np.asarray((missed_samples,)),
         )
 
     def _set_led(

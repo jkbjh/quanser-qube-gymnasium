@@ -1,20 +1,17 @@
+"""
+A series of testing evironments to visualize what a policy learned in each of
+the `Follow` environments.
+"""
+
 from __future__ import absolute_import
 from __future__ import print_function
 from __future__ import division
 
 import numpy as np
-from gymnasium import spaces
-from gym_brt.envs.qube_base_env import QubeBaseEnv
 from gym_brt.envs.qube_swingup_env import QubeSwingupFollowEnv
 from gym_brt.envs.qube_balance_env import QubeBalanceFollowEnv
 from gym_brt.envs.qube_dampen_env import QubeDampenFollowEnv
 from gym_brt.envs.qube_rotor_env import QubeRotorFollowEnv
-
-
-"""
-A series of testing evironments to visualize what a policy learned in each of
-the `Follow` environments.
-"""
 
 
 class QubeBalanceFollowSineWaveEnv(QubeBalanceFollowEnv):

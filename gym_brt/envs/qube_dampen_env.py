@@ -24,8 +24,8 @@ class QubeDampenEnv(QubeBaseEnv):
         done |= abs(self._theta) > (90 * np.pi / 180)
         return done
 
-    def reset(self, seed=None):
-        super(QubeDampenEnv, self).reset(seed=seed)
+    def reset(self, *, seed=None, options=None):
+        super(QubeDampenEnv, self).reset(seed=seed, options=options)
         state = self._reset_up()
         time.sleep(np.random.randint(1, 3000) / 1000)  # Sleep between 1-3000ms
         return state, self._get_info()

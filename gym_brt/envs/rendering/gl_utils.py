@@ -44,11 +44,6 @@ def _lookat(eye, target, up):
     return (m @ t).astype(np.float64)
 
 
-# in _draw_scene, replace gluLookAt with:
-view = _lookat([0, 0.15, 0.45], [0, 0, 0], [0, 1, 0])
-GL.glLoadMatrixd(view.T.flatten())
-
-
 def _make_egl_context(width, height):
     from OpenGL import EGL
 

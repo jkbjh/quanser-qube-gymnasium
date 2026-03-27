@@ -14,14 +14,14 @@ try:
 except ImportError:
     print("Warning: Can not import QubeHardware in qube_base_env.py")
 
-from gym_brt.quanser import QubeSimulator
 from gym_brt.envs.rendering import make_default_renderer
-
 
 MAX_MOTOR_VOLTAGE = 3
 ACT_MAX = np.asarray([MAX_MOTOR_VOLTAGE], dtype=np.float64)
 # OBS_MAX = [theta, alpha, theta_dot, alpha_dot]
 OBS_MAX = np.asarray([np.pi / 2, np.pi, np.inf, np.inf], dtype=np.float64)
+
+DEFAULT_SIZE = 480
 
 
 class QubeBaseEnv(gym.Env):
@@ -32,47 +32,68 @@ class QubeBaseEnv(gym.Env):
         frequency=250,
         batch_size=2048,
         use_simulator=False,
+        simulation_mode="ode",
+        integration_steps=10,
         encoder_reset_steps=int(1e8),
+        width: int = DEFAULT_SIZE,
+        height: int = DEFAULT_SIZE,
     ):
-        self.observation_space = spaces.Box(-OBS_MAX, OBS_MAX)
-        self.action_space = spaces.Box(-ACT_MAX, ACT_MAX)
+        self.observation_space = spaces.Box(-OBS_MAX, OBS_MAX, dtype=np.float64)
+        self.action_space = spaces.Box(-ACT_MAX, ACT_MAX, dtype=np.float64)
 
         self._frequency = frequency
         # Ensures that samples in episode are the same as batch size
         # Reset every batch_size steps (2048 ~= 8.192 seconds)
         self._max_episode_steps = batch_size
         self._episode_steps = 0
+        self._episode_reward = None
         self._encoder_reset_steps = encoder_reset_steps
+        if not self._encoder_reset_steps:
+            self._encoder_reset_steps = int(1e8)
         self._steps_since_encoder_reset = 0
         self._target_angle = 0
 
         self._theta, self._alpha, self._theta_dot, self._alpha_dot = 0, 0, 0, 0
         self._dtheta, self._dalpha = 0, 0
 
-        # Open the Qube
+        self.width = width
+        self.height = height
+
+        # Open the Qube: This means create the appropriate interface (simulation or hardware)
         if use_simulator:
-            # TODO: Check assumption: ODE integration should be ~ once per ms
-            integration_steps = int(np.ceil(1000 / self._frequency))
-            self.qube = QubeSimulator(
-                forward_model="ode",
-                frequency=self._frequency,
-                integration_steps=integration_steps,
-                max_voltage=MAX_MOTOR_VOLTAGE,
-            )
+            if simulation_mode == "ode" or simulation_mode == "euler":
+                # TODO: Check assumption: ODE integration should be ~ once per ms
+                from gym_brt.quanser import QubeSimulator
+
+                # integration_steps = int(np.ceil(1000 / self._frequency))
+                self.qube = QubeSimulator(
+                    forward_model=simulation_mode,
+                    frequency=self._frequency,
+                    integration_steps=integration_steps,
+                    max_voltage=MAX_MOTOR_VOLTAGE,
+                )
+            else:
+                raise ValueError(
+                    f"Unsupported simulation type '{simulation_mode}'. "
+                    f"Valid ones are 'ode' or 'mujoco'"
+                )
         else:
             self.qube = QubeHardware(
                 frequency=self._frequency, max_voltage=MAX_MOTOR_VOLTAGE
             )
         self.qube.__enter__()
-
         self._seed()
         self._viewer = None
+
+    @property
+    def frequency(self):
+        return self._frequency
 
     def __enter__(self):
         return self
 
-    def __exit__(self, type, value, traceback):
-        self.close(type=type, value=value, traceback=traceback)
+    def __exit__(self, exc_type, exc_value, exc_traceback):
+        self.close(exc_type=exc_type, exc_value=exc_value, exc_traceback=exc_traceback)
 
     def _seed(self, seed=None):
         self.np_random, seed = seeding.np_random(seed)
@@ -88,10 +109,11 @@ class QubeBaseEnv(gym.Env):
         self._dalpha = state[1] - self._alpha
         self._theta, self._alpha, self._theta_dot, self._alpha_dot = state
 
-    def reset(self, seed=None):
+    def reset(self, *, seed=None, options=None):
         self._seed(seed=seed)
+        self._episode_reward = 0
         self._episode_steps = 0
-        # Occasionaly reset the enocoders to remove sensor drift
+        # Occasionaly reset the encoders to remove sensor drift
         if self._steps_since_encoder_reset >= self._encoder_reset_steps:
             self.qube.reset_encoders()
             self._steps_since_encoder_reset = 0
@@ -166,8 +188,10 @@ class QubeBaseEnv(gym.Env):
             )
         self._viewer.render(self._theta, self._alpha)
 
-    def close(self, type=None, value=None, traceback=None):
+    def close(self, exc_type=None, exc_value=None, exc_traceback=None):
         # Safely close the Qube (important on hardware)
-        self.qube.close(type=type, value=value, traceback=traceback)
+        self.qube.close(
+            exc_type=exc_type, exc_value=exc_value, exc_traceback=exc_traceback
+        )
         if self._viewer is not None:
             self._viewer.close()

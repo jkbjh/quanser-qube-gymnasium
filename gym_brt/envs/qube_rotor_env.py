@@ -23,8 +23,8 @@ class QubeRotorEnv(QubeBaseEnv):
         done |= abs(self._theta) > (90 * np.pi / 180)
         return done
 
-    def reset(self, seed=None):
-        super(QubeRotorEnv, self).reset(seed=seed)
+    def reset(self, *, seed=None, options=None):
+        super(QubeRotorEnv, self).reset(seed=seed, options=options)
         state = self._reset_down()
         return state
 

@@ -6,7 +6,7 @@ from .gl_utils import _setup_gl, _make_egl_context, _make_pygame_context, _draw_
 class QubeRendererEGL:
     WIDTH, HEIGHT = 1000, 600
 
-    def __init__(self, theta, alpha, frequency):
+    def __init__(self, theta, alpha, frequency, width=None, height=None):
         self.frequency = frequency
         self.theta, self.alpha = theta, alpha
         self.arm_l = 0.085
@@ -14,34 +14,36 @@ class QubeRendererEGL:
         self.pen_d = 0.00475
         self._egl = None  # lazily initialised per mode
         self._pygame = False
+        self.width = self.WIDTH if width is None else width
+        self.height = self.HEIGHT if height is None else height
 
     def _ensure_context(self, mode):
         if mode == "rgb_array" and self._egl is None:
-            self._egl = _make_egl_context(self.WIDTH, self.HEIGHT)
+            self._egl = _make_egl_context(self.width, self.height)
             # offscreen FBO
             self._fbo = GL.glGenFramebuffers(1)
             rbo_col, rbo_dep = GL.glGenRenderbuffers(2)
             GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, self._fbo)
             GL.glBindRenderbuffer(GL.GL_RENDERBUFFER, rbo_col)
             GL.glRenderbufferStorage(
-                GL.GL_RENDERBUFFER, GL.GL_RGB8, self.WIDTH, self.HEIGHT
+                GL.GL_RENDERBUFFER, GL.GL_RGB8, self.width, self.height
             )
             GL.glFramebufferRenderbuffer(
                 GL.GL_FRAMEBUFFER, GL.GL_COLOR_ATTACHMENT0, GL.GL_RENDERBUFFER, rbo_col
             )
             GL.glBindRenderbuffer(GL.GL_RENDERBUFFER, rbo_dep)
             GL.glRenderbufferStorage(
-                GL.GL_RENDERBUFFER, GL.GL_DEPTH_COMPONENT24, self.WIDTH, self.HEIGHT
+                GL.GL_RENDERBUFFER, GL.GL_DEPTH_COMPONENT24, self.width, self.height
             )
             GL.glFramebufferRenderbuffer(
                 GL.GL_FRAMEBUFFER, GL.GL_DEPTH_ATTACHMENT, GL.GL_RENDERBUFFER, rbo_dep
             )
-            _setup_gl(self.WIDTH, self.HEIGHT)
+            _setup_gl(self.width, self.height)
 
         elif mode == "human" and not self._pygame:
-            _make_pygame_context(self.WIDTH, self.HEIGHT)
+            _make_pygame_context(self.width, self.height)
             self._pygame = True
-            _setup_gl(self.WIDTH, self.HEIGHT)
+            _setup_gl(self.width, self.height)
 
     def render(self, theta, alpha, mode="human"):
         self.theta, self.alpha = theta, alpha
@@ -49,14 +51,14 @@ class QubeRendererEGL:
 
         if mode == "rgb_array":
             GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, self._fbo)
-            GL.glViewport(0, 0, self.WIDTH, self.HEIGHT)
+            GL.glViewport(0, 0, self.width, self.height)
             _draw_scene(theta, alpha, self.arm_l, self.pen_l, self.pen_d)
             buf = GL.glReadPixels(
-                0, 0, self.WIDTH, self.HEIGHT, GL.GL_RGB, GL.GL_UNSIGNED_BYTE
+                0, 0, self.width, self.height, GL.GL_RGB, GL.GL_UNSIGNED_BYTE
             )
             GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, 0)
             return np.flipud(
-                np.frombuffer(buf, dtype=np.uint8).reshape(self.HEIGHT, self.WIDTH, 3)
+                np.frombuffer(buf, dtype=np.uint8).reshape(self.height, self.width, 3)
             )
 
         elif mode == "human":
@@ -66,7 +68,7 @@ class QubeRendererEGL:
                 if event.type == pygame.QUIT:
                     self.close()
                     return
-            GL.glViewport(0, 0, self.WIDTH, self.HEIGHT)
+            GL.glViewport(0, 0, self.width, self.height)
             _draw_scene(theta, alpha, self.arm_l, self.pen_l, self.pen_d)
             pygame.display.flip()
             pygame.time.Clock().tick(self.frequency * 1.5)
@@ -88,11 +90,11 @@ class QubeRendererEGL:
 
 
 class QubeRendererVPython:
-    def __init__(self, theta, alpha, frequency):
+    def __init__(self, theta, alpha, frequency, width=1000, height=600):
         import vpython as vp
 
         self.frequency = frequency
-        vp.scene.width, vp.scene.height = 1000, 600
+        vp.scene.width, vp.scene.height = width, height
         vp.scene.range = 0.25
         vp.scene.title = "QubeServo2-USB rotary pendulum"
 
@@ -192,8 +194,8 @@ class QubeRendererVPython:
 
 
 class QubeRenderer2D:
-    def __init__(self, theta, alpha, frequency):
-        self._width, self._height = 640, 240
+    def __init__(self, theta, alpha, frequency, width=640, height=240):
+        self._width, self._height = width, height
         self._theta_origin = (self._width // 2 - 150, self._height // 2)
         self._alpha_origin = (self._width // 2 + 150, self._height // 2)
         self._arm_length = 100

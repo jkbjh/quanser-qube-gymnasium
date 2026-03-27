@@ -23,3 +23,24 @@ from gym_brt.envs.qube_test_env import (
     QubeDampenFollowSineWaveEnv,
 )
 from gym_brt.envs.qube_rotor_env import QubeRotorEnv, QubeRotorFollowEnv
+
+__all__ = [
+    "QubeSwingupEnv",
+    "QubeSwingupSparseEnv",
+    "QubeSwingupFollowEnv",
+    "QubeSwingupFollowSparseEnv",
+    "QubeBalanceEnv",
+    "QubeBalanceSparseEnv",
+    "QubeBalanceFollowEnv",
+    "QubeBalanceFollowSparseEnv",
+    "QubeDampenEnv",
+    "QubeDampenSparseEnv",
+    "QubeDampenFollowEnv",
+    "QubeDampenFollowSparseEnv",
+    "QubeBalanceFollowSineWaveEnv",
+    "QubeSwingupFollowSineWaveEnv",
+    "QubeRotorFollowSineWaveEnv",
+    "QubeDampenFollowSineWaveEnv",
+    "QubeRotorEnv",
+    "QubeRotorFollowEnv",
+]

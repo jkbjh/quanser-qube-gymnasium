@@ -7,7 +7,8 @@ from gymnasium import spaces
 from gym_brt.envs.qube_base_env import QubeBaseEnv
 
 
-"""
+class QubeBalanceEnv(QubeBaseEnv):
+    """
     Description:
         A pendulum is attached to an un-actuated joint to a horizontal arm,
         which is actuated by a rotary motor. The pendulum begins
@@ -42,10 +43,8 @@ from gym_brt.envs.qube_base_env import QubeBaseEnv
     Episode Termination:
         Alpha is greater than ±20° from upright, theta is greater than ±90°, or
         after 2048 steps
-"""
+    """
 
-
-class QubeBalanceEnv(QubeBaseEnv):
     def _reward(self):
         reward = 1 - (
             (0.8 * np.abs(self._alpha) + 0.2 * np.abs(self._target_angle - self._theta))
@@ -60,8 +59,8 @@ class QubeBalanceEnv(QubeBaseEnv):
         done |= abs(self._alpha) > (20 * np.pi / 180)
         return done
 
-    def reset(self, seed=None):
-        super(QubeBalanceEnv, self).reset(seed=seed)
+    def reset(self, *, seed=None, options=None):
+        super(QubeBalanceEnv, self).reset(seed=seed, options=options)
         # Start the pendulum stationary at the top (stable point)
         state = self._reset_up()
         return state, self._get_info()

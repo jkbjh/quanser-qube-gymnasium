@@ -2,8 +2,6 @@ from __future__ import absolute_import
 from __future__ import print_function
 from __future__ import division
 
-import gymnasium as gym
-import time
 import argparse
 import numpy as np
 
@@ -67,10 +65,14 @@ def test_env(
     render=False,
 ):
 
-    with env_name(use_simulator=use_simulator, frequency=frequency) as env:
+    with env_name(
+        use_simulator=use_simulator, frequency=frequency, simulation_mode="mujoco"
+    ) as env:
         for episode in range(num_episodes):
             state, info = env.reset()
-            state, reward, terminated, truncated, info = env.step(np.array([0], dtype=np.float64))
+            state, reward, terminated, truncated, info = env.step(
+                np.array([0], dtype=np.float64)
+            )
             done = terminated or truncated
             for step in range(num_steps):
                 action = policy(state, step=step, frequency=frequency)

@@ -5,6 +5,21 @@ from __future__ import division
 import numpy as np
 
 
+# from gym_brt import configuration as config
+class config:
+    JP = 3.3282e-5
+    LP = 0.129
+    LR = 0.085
+    MP = 0.024
+    MR = 0.095
+    RM = 8.4
+    G = 9.81
+    KT = 0.042
+    VOLTAGE_MULTIPLICATOR = 1.0
+    FREQUENCY = 120
+    QUBE_MAX_VOLTAGE = 6
+
+
 def _convert_state(state):
     state = np.asarray(state)
     if state.shape == (4,):
@@ -43,7 +58,7 @@ def random_policy(state, **kwargs):
 
 
 # Square wave, switch every 85 ms
-def square_wave_policy(state, step, frequency=250, **kwargs):
+def square_wave_policy(state, step, frequency=config.FREQUENCY, **kwargs):
     steps_until_85ms = int(85 * (frequency / 300))
     state = _convert_state(state)
     # Switch between positive and negative every 85 ms
@@ -193,3 +208,79 @@ def pd_tracking_control_policy(state, **kwargs):
         action = 0.0
     action = np.clip(action, -3.0, 3.0)
     return np.array([action])
+
+
+class ExponentialAverage:
+    def __init__(self, alpha):
+        self.alpha = alpha
+        self.estimate = None
+
+    def update(self, x):
+        if self.estimate is None:
+            self.estimate = x  # Initialize with first sample
+        else:
+            self.estimate = self.alpha * x + (1 - self.alpha) * self.estimate
+        return self.estimate
+
+
+class PIDController:
+    """PID controller to move angle to the desired angle `angle_target`.
+
+    It accepts a state vector [angle, alpha, angle_dot, alpha_dot] and drives angle
+    to angle_target. The flag `done` is set when the error is within tolerance.
+
+    Includes integral action and derivative on angle.
+    """
+
+    def __init__(
+        self, frequency, K=None, target=0.0, tol=0.005, vtol=0.1, exp_alpha=0.5
+    ):
+        """
+        Args:
+            frequency: Control frequency (Hz).
+            K: List or np.array of PID gains [Kp, Ki, Kd], defaults to [2.0, 0.0, 0.5].
+            angle_target: Desired angle angle (radians).
+            tol: Tolerance for considering the control "done".
+        """
+        self.done = False
+        self.K = np.array(K) if K is not None else np.array([2.0, 0.5, 0.5])
+        self.angle_target = target
+        self.tol = tol
+        self.vtol = vtol
+        self._dt = 1.0 / frequency
+
+        self.integrated_err = 0.0
+        self.prev_error = None
+        self.avg_error = ExponentialAverage(exp_alpha)
+        self.avg_error.update(1e5)
+
+    def __call__(self, state):
+        """
+        Calculate control input u based on the current state.
+
+        Args:
+            state (list or np.array): [angle, angle_dot]
+
+        Returns:
+            np.array: control input (1D array with single element)
+        """
+        angle, angle_dot = state
+        Kp, Ki, Kd = self.K
+        err = self.angle_target - angle
+        avg_error = self.avg_error.update(np.abs(err))
+        self.integrated_err += err * self._dt
+        if self.prev_error is not None:
+            derr = (err - self.prev_error) / self._dt
+        else:
+            derr = 0.0
+        # Check if done (error and integrated error below tolerance)
+        self.done = (
+            abs(err) < self.tol
+            and abs(avg_error) < self.tol
+            and abs(angle_dot) < self.vtol
+        )
+        # PID control
+        u = Kp * err + Ki * self.integrated_err + Kd * derr
+        # Save previous error for next derivative calculation
+        self.prev_error = err
+        return np.array([-u])

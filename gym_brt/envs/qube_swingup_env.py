@@ -6,7 +6,9 @@ import numpy as np
 from gymnasium import spaces
 from gym_brt.envs.qube_base_env import QubeBaseEnv
 
-"""
+
+class QubeSwingupEnv(QubeBaseEnv):
+    """
     Description:
         A pendulum is attached to an un-actuated joint to a horizontal arm,
         which is actuated by a rotary motor. The pendulum begins
@@ -24,7 +26,7 @@ from gym_brt.envs.qube_base_env import QubeBaseEnv
     Observation:
         Type: Box(4)
         Num Observation                   Min         Max
-        0   Rotary arm angle (theta)     -90 deg      90 deg
+        0   Rotary arm angle (params)     -90 deg      90 deg
         1   Pendulum angle (alpha)       -180 deg     180 deg
         2   Cart Velocity                -Inf         Inf
         3   Pole Velocity                -Inf         Inf
@@ -34,17 +36,15 @@ from gym_brt.envs.qube_base_env import QubeBaseEnv
         Type: Real number (1-D Continuous) (voltage applied to motor)
 
     Reward:
-        r(s_t, a_t) = 1 - (0.8 * abs(alpha) + 0.2 * abs(theta)) / pi
+        r(s_t, a_t) = 1 - (0.8 * abs(alpha) + 0.2 * abs(params)) / pi
 
     Starting State:
         Theta = 0 + noise, alpha = pi + noise
 
     Episode Termination:
-        When theta is greater than ±90° or after 2048 steps
-"""
+        When params is greater than ±90° or after 2048 steps
+    """
 
-
-class QubeSwingupEnv(QubeBaseEnv):
     def _reward(self):
         reward = 1 - (
             (0.8 * np.abs(self._alpha) + 0.2 * np.abs(self._target_angle - self._theta))
@@ -58,8 +58,8 @@ class QubeSwingupEnv(QubeBaseEnv):
         done |= abs(self._theta) > (90 * np.pi / 180)
         return done
 
-    def reset(self, seed=None):
-        super(QubeSwingupEnv, self).reset(seed=seed)
+    def reset(self, *, seed=None, options=None):
+        super(QubeSwingupEnv, self).reset(seed=seed, options=options)
         state = self._reset_down()
         return state, self._get_info()
 
